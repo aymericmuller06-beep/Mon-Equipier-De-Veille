@@ -1,21 +1,23 @@
 import { apiFetch } from './client'
 
-// Avec themeId : chaque tag inclut son utilisation (new, validated, trash dans cette veille, total, other_themes)
+// Chaque tag : id, name, color, icon, is_base (tag de base, fixe). Avec themeId : chaque tag inclut aussi son utilisation (new, validated, trash dans cette veille, total, other_themes)
 export function getTags(themeId) {
   return apiFetch(themeId ? `/tags?theme_id=${themeId}` : '/tags')
 }
 
-export function createTag(name) {
+// Tag perso ; sans couleur, le serveur en choisit une dans la palette
+export function createTag(name, color) {
   return apiFetch('/tags', {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(color ? { name, color } : { name }),
   })
 }
 
-export function renameTag(tagId, name) {
+// changes : { name?, color? } (tags perso seulement : les tags de base sont fixes)
+export function updateTag(tagId, changes) {
   return apiFetch(`/tags/${tagId}`, {
     method: 'PUT',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(changes),
   })
 }
 

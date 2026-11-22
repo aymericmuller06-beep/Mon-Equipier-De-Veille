@@ -14,6 +14,27 @@ export function getArticles({ themeId, status, sourceId, toolType, limit, sort, 
   return apiFetch(`/articles${query}`)
 }
 
+// Une page d'articles pour la liste : renvoie { items, total, page, per_page }.
+// tagId, sourceId, since (ISO, date de publication) et order ('oldest') filtrent / trient côté serveur.
+export function getArticlePage({ themeId, toolType, status, tagId, sourceId, since, q, order, page = 1, perPage = 30 }) {
+  const params = new URLSearchParams({ theme_id: themeId, page, per_page: perPage })
+  if (toolType) params.set('tool_type', toolType)
+  if (status && status !== 'all') params.set('status', status)
+  if (tagId) params.set('tag_id', tagId)
+  if (sourceId) params.set('source_id', sourceId)
+  if (since) params.set('since', since)
+  if (q) params.set('q', q)
+  if (order) params.set('order', order)
+  return apiFetch(`/articles?${params.toString()}`)
+}
+
+// Pour la barre de filtres : { counts: { new, validated, trash, all }, sources: [{id, name}], tags: [{id, name}] }
+export function getArticleFacets({ themeId, toolType }) {
+  const params = new URLSearchParams({ theme_id: themeId })
+  if (toolType) params.set('tool_type', toolType)
+  return apiFetch(`/articles/facets?${params.toString()}`)
+}
+
 // changes : { status?, status_reason? } — renvoie l'article complet (tags inclus)
 export function updateArticle(id, changes) {
   return apiFetch(`/articles/${id}`, {

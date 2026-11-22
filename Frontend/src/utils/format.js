@@ -28,6 +28,17 @@ export function formatPurge(value) {
   return `Supprimé définitivement dans ${days} j`
 }
 
+// Version courte pour la colonne de la corbeille : « dans 12 j »
+export function formatPurgeShort(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const days = Math.ceil((date.getTime() - Date.now()) / 86400000)
+  if (days <= 0) return "aujourd'hui"
+  if (days === 1) return 'demain'
+  return `dans ${days} j`
+}
+
 // Durée écoulée précise (« il y a 5 min », « il y a 3 h », « il y a 2 j »), pour les synchronisations
 export function formatAgo(value) {
   if (!value) return ''

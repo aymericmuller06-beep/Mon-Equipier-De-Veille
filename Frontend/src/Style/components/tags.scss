@@ -1,32 +1,182 @@
+// ============================================
+// Badge d'un tag (TagBadge) : fond pastel et texte tirés de --tag-color, icône blanche dans une pastille pleine
+// ============================================
+.tag-badge {
+  --tag-color: #{$gray-600};
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  max-width: 100%;
+  padding: 0.3em 0.85em 0.3em 0.35em;
+  border: 0;
+  border-radius: $radius-full;
+  color: color-mix(in srgb, var(--tag-color) 88%, black);
+  background-color: color-mix(in srgb, var(--tag-color) 15%, var(--bg-secondary));
+  font: inherit;
+  font-weight: $weight-7;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  html.dark & {
+    color: color-mix(in srgb, var(--tag-color) 40%, white);
+    background-color: color-mix(in srgb, var(--tag-color) 32%, var(--bg-secondary));
+  }
+
+  &--large {
+    font-size: $font-3;
+  }
+
+  &--small {
+    font-size: $font-1;
+    padding: 0.2em 0.7em 0.2em 0.25em;
+  }
+}
+
+.tag-badge-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: $radius-full;
+  color: white;
+  background-color: var(--tag-color);
+
+  svg {
+    width: 0.8em;
+    height: 0.8em;
+  }
+}
+
+.tag-badge-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-badge-remove {
+  display: grid;
+  place-items: center;
+  margin-right: -0.45em;
+  padding: 0.15em;
+  border: 0;
+  border-radius: $radius-full;
+  color: inherit;
+  background: transparent;
+  opacity: 0.6;
+  cursor: pointer;
+
+  svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+    background-color: color-mix(in srgb, var(--tag-color) 20%, transparent);
+  }
+}
+
+// Badge cliquable (choix rapide d'un tag de base sur un article)
+.tag-badge--pick {
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity $duration-fast ease, transform $duration-fast ease;
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+    transform: translateY(-1px);
+  }
+}
+
+.ticket-quick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+  width: 100%;
+}
+
+// ============================================
 // Gestion des tags (page « Tags » et fenêtre ouverte depuis une liste d'articles)
+// ============================================
 .tag-manager {
   display: flex;
   flex-direction: column;
-  gap: $spacing-2;
+  gap: $spacing-5;
 }
 
-.tag-manager-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-2 $spacing-4;
-  padding: $spacing-3;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-4;
-  background-color: var(--bg-secondary);
-}
-
-.tag-manager-info {
+.tag-section {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: $spacing-3;
+}
+
+.tag-section-head {
+  h2 {
+    margin: 0 0 2px;
+    color: var(--text-primary);
+    font-size: $font-5;
+    font-weight: $weight-7;
+  }
+
+  p {
+    color: var(--text-secondary);
+    font-size: $font-2;
+  }
+}
+
+.tag-section-empty {
+  color: var(--text-secondary);
+  font-size: $font-2;
+  font-style: italic;
+}
+
+.tag-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: $spacing-3;
+}
+
+.tag-tile {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2;
+  min-width: 0;
+  padding: $spacing-3;
+  border: 1px solid var(--border-color);
+  border-radius: $radius-5;
+  background-color: var(--bg-secondary);
+
+  &--editing {
+    grid-column: 1 / -1;
+  }
+}
+
+.tag-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2;
   min-width: 0;
 }
 
-.tag-manager-name {
-  font-weight: $weight-6;
-  overflow-wrap: anywhere;
+.tag-tile-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: $spacing-1;
+
+  .board-icon-button {
+    width: 2rem;
+    min-height: 2rem;
+
+    svg {
+      width: 0.9rem;
+      height: 0.9rem;
+    }
+  }
+
+  .tag-tile-delete:hover {
+    color: $red-600;
+  }
 }
 
 .tag-manager-usage {
@@ -56,21 +206,17 @@
   font-style: italic;
 }
 
-.tag-manager-actions {
-  display: flex;
-  gap: $spacing-2;
-}
-
-.tag-manager-edit {
+// Création et modification d'un tag perso : nom, couleur, aperçu du badge
+.tag-new-form,
+.tag-edit-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: $spacing-2;
-  width: 100%;
+  gap: $spacing-2 $spacing-3;
 
   input {
     flex: 1 1 12rem;
-    min-height: 2rem;
+    min-height: 2.25rem;
     padding: 0 $spacing-2;
     border: 1px solid var(--border-color);
     border-radius: $radius-4;
@@ -81,6 +227,43 @@
 
   .ticket-error {
     width: 100%;
+  }
+}
+
+.tag-new-form {
+  padding: $spacing-3;
+  border: 1px dashed var(--border-color);
+  border-radius: $radius-5;
+}
+
+.tag-edit-actions {
+  display: flex;
+  gap: $spacing-2;
+  margin-left: auto;
+}
+
+.tag-color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tag-color-swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 2px solid var(--bg-secondary);
+  border-radius: $radius-full;
+  background-color: var(--tag-color);
+  box-shadow: 0 0 0 1px var(--border-color);
+  cursor: pointer;
+
+  &:hover {
+    transform: scale(1.1);
+  }
+
+  &[aria-checked='true'] {
+    box-shadow: 0 0 0 2px var(--tag-color);
   }
 }
 

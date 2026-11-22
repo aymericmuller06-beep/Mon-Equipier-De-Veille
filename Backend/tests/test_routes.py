@@ -165,7 +165,7 @@ def test_tags_on_articles(client, db):
     assert client.post(f"/articles/{article_id}/tags", json={"tag_id": tag["id"]}).status_code == 201
     assert client.post(f"/articles/{article_id}/tags", json={"tag_id": tag["id"]}).status_code == 409
     assert client.post(f"/articles/{article_id}/tags", json={"tag_id": 999}).status_code == 404
-    assert client.get("/articles").get_json()[0]["tags"] == [{"id": tag["id"], "name": "urgent"}]
+    assert client.get("/articles").get_json()[0]["tags"] == [{"id": tag["id"], "name": "urgent", "color": tag["color"], "icon": None, "is_base": False}]
 
     assert client.delete(f"/articles/{article_id}/tags/{tag['id']}").status_code == 200
     assert client.get("/articles").get_json()[0]["tags"] == []
@@ -178,7 +178,7 @@ def test_tag_rename_and_delete(client):
     assert client.put(f"/tags/{tag_id}", json={"name": "b"}).status_code == 409
     assert client.put(f"/tags/{tag_id}", json={"name": "c"}).get_json()["name"] == "c"
     assert client.delete(f"/tags/{tag_id}").status_code == 200
-    assert [t["name"] for t in client.get("/tags").get_json()] == ["b"]
+    assert [t["name"] for t in client.get("/tags").get_json() if not t["is_base"]] == ["b"]
 
 
 def test_tag_usage_per_watch(client, db):
@@ -194,10 +194,11 @@ def test_tag_usage_per_watch(client, db):
 
     tags = {tag["id"]: tag for tag in client.get(f"/tags?theme_id={theme_id}").get_json()}
 
-    assert tags[tag_id] == {"id": tag_id, "name": "urgent", "new": 1, "validated": 2, "trash": 0, "total": 4, "other_themes": ["IA"]}
+    assert tags[tag_id] == {"id": tag_id, "name": "urgent", "color": tags[tag_id]["color"], "icon": None, "is_base": False,
+                            "new": 1, "validated": 2, "trash": 0, "total": 4, "other_themes": ["IA"]}
     assert tags[unused_id]["total"] == 0 and tags[unused_id]["other_themes"] == []
     # Sans veille : la liste simple, comme avant
-    assert set(client.get("/tags").get_json()[0]) == {"id", "name"}
+    assert set(client.get("/tags").get_json()[0]) == {"id", "name", "color", "icon", "is_base"}
 
 
 def test_tag_merge(client, db):
@@ -212,7 +213,7 @@ def test_tag_merge(client, db):
     result = client.post(f"/tags/{typo}/merge", json={"into": good})
 
     assert result.get_json() == {"id": good, "name": "cyber", "moved": 1}
-    assert [t["name"] for t in client.get("/tags").get_json()] == ["cyber"]
+    assert [t["name"] for t in client.get("/tags").get_json() if not t["is_base"]] == ["cyber"]
     tags_by_article = {a["id"]: [t["name"] for t in a["tags"]] for a in client.get("/articles").get_json()}
     assert tags_by_article == {both: ["cyber"], only_typo: ["cyber"]}
     assert client.post(f"/tags/{good}/merge", json={"into": good}).status_code == 400
@@ -246,3 +247,77 @@ def test_reset_requires_confirmation(client, db):
     assert client.post("/system/reset", json={"confirm": "RESET"}).status_code == 200
     assert client.get("/themes").get_json() == []
     assert db.execute("SELECT COUNT(*) FROM sources").fetchone()[0] == 0
+
+
+def test_article_pages_filters_and_facets(client, db):
+    theme_id = make_theme(client)
+    source_id = make_source(client, theme_id)
+    other_source = make_source(client, theme_id, url="https://exemple.fr/autre", name="Blog Réseau")
+    for index in range(35):
+        make_article(db, source_id, title=f"Article {index:02d}", url=f"https://exemple.fr/{index}",
+                     created_at=f"2026-11-{(index % 28) + 1:02d}T10:00:00+00:00")
+    tagged = make_article(db, other_source, title="Pare-feu", url="https://exemple.fr/pf", status="trash")
+    tag_id = client.post("/tags", json={"name": "Sécurité"}).get_json()["id"]
+    client.post(f"/articles/{tagged}/tags", json={"tag_id": tag_id})
+
+    first = client.get(f"/articles?theme_id={theme_id}&status=new&page=1").get_json()
+    second = client.get(f"/articles?theme_id={theme_id}&status=new&page=2").get_json()
+    assert (first["total"], len(first["items"]), first["per_page"]) == (35, 30, 30)
+    assert len(second["items"]) == 5
+    assert not {a["id"] for a in first["items"]} & {a["id"] for a in second["items"]}
+
+    def titles(query):
+        return [a["title"] for a in client.get(f"/articles?theme_id={theme_id}&page=1&{query}").get_json()["items"]]
+
+    # Recherche aussi dans le nom de la source et les tags
+    assert titles("q=securite") == ["Pare-feu"]
+    assert titles("q=blog reseau") == ["Pare-feu"]
+    assert titles(f"tag_id={tag_id}") == ["Pare-feu"]
+    assert len(titles("since=2026-11-28")) == 1
+    assert titles("status=new&order=oldest&per_page=1") == ["Article 00"]
+
+    facets = client.get(f"/articles/facets?theme_id={theme_id}").get_json()
+    assert facets["counts"] == {"new": 35, "validated": 0, "trash": 1, "all": 36}
+    assert [s["name"] for s in facets["sources"]] == ["Blog Réseau", "Source test"]
+    assert [t["name"] for t in facets["tags"]] == ["Sécurité"]
+
+
+def test_base_tags_and_colors(client):
+    tags = client.get("/tags").get_json()
+    base = [t for t in tags if t["is_base"]]
+    assert {"Intéressant", "À vérifier", "Lu", "Non lu"} <= {t["name"] for t in base}
+    assert all(t["color"] and t["icon"] for t in base)
+    base_id = base[0]["id"]
+
+    # Les tags de base sont fixes
+    assert client.put(f"/tags/{base_id}", json={"name": "Autre"}).status_code == 403
+    assert client.put(f"/tags/{base_id}", json={"color": "rose"}).status_code == 403
+    assert client.delete(f"/tags/{base_id}").status_code == 403
+    perso = client.post("/tags", json={"name": "Veille IA", "color": "violet"}).get_json()
+    assert client.post(f"/tags/{base_id}/merge", json={"into": perso["id"]}).status_code == 403
+
+    # Tags perso : couleur choisie, modifiable, et contrôlée
+    assert (perso["color"], perso["is_base"]) == ("violet", False)
+    assert client.post("/tags", json={"name": "Auto"}).get_json()["color"] is not None
+    assert client.post("/tags", json={"name": "X", "color": "fluo"}).status_code == 400
+    assert client.put(f"/tags/{perso['id']}", json={"color": "teal"}).get_json()["color"] == "teal"
+    assert client.put(f"/tags/{perso['id']}", json={"color": None}).status_code == 400
+    assert client.put("/tags/999", json={"color": "teal"}).status_code == 404
+
+
+def test_existing_tag_becomes_base_tag(app, tmp_path):
+    """Un tag perso nommé comme un tag de base (casse différente) devient ce tag de base, sans doublon"""
+    import sqlite3
+
+    import database
+
+    path = tmp_path / "ancienne.db"
+    db = sqlite3.connect(path)
+    db.row_factory = sqlite3.Row
+    database.migration_1_initial_schema(db)
+    db.execute("INSERT INTO tags (name) VALUES ('intéressant'), ('perso')")
+    database.migration_4_tag_styles(db)
+
+    rows = {row["name"]: dict(row) for row in db.execute("SELECT * FROM tags")}
+    assert "intéressant" not in rows and rows["Intéressant"]["is_base"] == 1 and rows["Intéressant"]["id"] == 1
+    assert rows["perso"]["is_base"] == 0 and rows["perso"]["color"] is not None

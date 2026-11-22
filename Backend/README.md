@@ -31,7 +31,8 @@ Pour ajouter une route, déclarez-la avec `@api.route` dans le fichier de sa res
 | POST | `/tools/rss/resolve` | Trouver le flux RSS d'un site à partir de son adresse (`{"url"}` → `{"feed_url", "name"}`) |
 | POST | `/tools/youtube/resolve` | Trouver le flux d'une chaîne ou d'une playlist YouTube à partir de son lien |
 | POST | `/articles/manual` | Ajouter à une veille un article trouvé soi-même (`url`, `theme_id`, titre facultatif) |
-| GET, POST | `/articles` | Lister (`?theme_id=`, `?status=`, `?source_id=`, `?tool_type=`, `?limit=`, `?sort=decision`) ou créer des articles. Chaque article inclut `source_name`, `tags` et `purge_at` (date de suppression automatique s'il est dans la corbeille, sinon `null`) |
+| GET, POST | `/articles` | Lister (`?theme_id=`, `?status=`, `?source_id=`, `?tool_type=`, `?tag_id=`, `?since=` (ISO, date de publication), `?q=` (titre, note, source, tags), `?limit=`, `?sort=decision`, `?order=oldest`) ou créer des articles. Avec `?page=` (et `?per_page=`, 30 par défaut, 100 max), renvoie `{ items, total, page, per_page }`. Chaque article inclut `source_name`, `tags` et `purge_at` (date de suppression automatique s'il est dans la corbeille, sinon `null`) |
+| GET | `/articles/facets` | Pour les filtres d'une liste (`?theme_id=`, `?tool_type=`) : nombre d'articles par statut, sources et tags présents |
 | PATCH | `/articles/<id>` | Changer le statut (`new`, `validated`, `trash`) et/ou la note (`status_reason`) |
 | PUT, DELETE | `/articles/<id>` | Modifier ou supprimer un article |
 | DELETE | `/articles/trash?theme_id=` | Vider la corbeille d'une veille (les articles ne seront pas réimportés) |

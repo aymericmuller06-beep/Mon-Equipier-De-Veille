@@ -1,40 +1,91 @@
-// Article sur une ligne : contenu à gauche, statut et actions à droite.
+// Article sur une ligne : logo de l'outil, contenu, puis statut et actions à droite.
 // Toutes les lignes ont la même structure et la même hauteur : titre et note sur une ligne.
+// Rappel des cartes (nouveaux articles, cartes outils) : couleur de l'outil sur le côté gauche et dans le coin
+// en haut à droite (panneau intérieur plus arrondi que la ligne à cet endroit), taches de couleur, halo au survol.
 .ticket {
+  --tool-color: var(--accent-color, #{$accent-color});
+  --tool-color-2: var(--tool-color);
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: $spacing-2 $spacing-4;
-  padding: $spacing-3 $spacing-3 $spacing-3 calc(#{$spacing-3} + 4px);
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-4;
-  background-color: var(--bg-secondary);
-  transition: box-shadow $duration-fast ease;
+  isolation: isolate;
+  display: flex;
+  // Le fond coloré dépasse à gauche (4px) et dans le coin haut droit, là où le panneau est plus arrondi
+  padding: 0 0 0 4px;
+  border-radius: $radius-5;
+  background-color: var(--tool-color);
+  transition: transform $duration-base ease;
 
-  // Bandeau de statut à gauche
-  &::before {
+  // Halo coloré du survol, comme les cartes : on fait varier son opacité (pas de redessin de la box-shadow)
+  &::after {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 4px;
-    background-color: var(--viz-new);
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--tool-color) 30%, transparent);
+    opacity: 0;
+    transition: opacity $duration-base ease;
   }
 
-  &--validated::before { background-color: var(--viz-validated); }
-  &--trash::before { background-color: var(--viz-trash); }
+  &:hover,
+  &:focus-within {
+    transform: translateY(-2px);
 
-  &:hover {
-    box-shadow: $shadow-2;
+    &::after {
+      opacity: 1;
+    }
   }
 
   &[aria-busy='true'] {
     opacity: 0.7;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover,
+    &:focus-within {
+      transform: none;
+    }
+  }
+}
+
+.ticket-inner {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  min-width: 0;
+  padding: $spacing-3 $spacing-4 $spacing-3 $spacing-3;
+  border: 1px solid var(--border-color);
+  border-left: 0;
+  border-radius: 0.5rem 2.25rem $radius-5 0.5rem;
+  background:
+    radial-gradient(ellipse 35% 140% at 100% 0%, color-mix(in srgb, var(--tool-color) 13%, transparent), transparent 70%) no-repeat,
+    radial-gradient(ellipse 22% 120% at 0% 100%, color-mix(in srgb, var(--tool-color-2) 8%, transparent), transparent 70%) no-repeat,
+    var(--bg-secondary);
+
   @media (max-width: 720px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+
+    .ticket-side {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// Logo de l'outil dans une pastille en relief
+.ticket-logo {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: $radius-full;
+  background-color: var(--bg-primary);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 14%);
+
+  .tool-icon {
+    color: var(--tool-color);
   }
 }
 
@@ -88,7 +139,7 @@
   -webkit-line-clamp: 1;
 
   &:hover {
-    color: var(--accent-color, $accent-color);
+    color: var(--tool-color);
   }
 }
 
@@ -98,41 +149,6 @@
   align-items: center;
   gap: $spacing-1;
   min-width: 0;
-}
-
-.ticket-tag {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px 2px $spacing-2;
-  border-radius: $radius-full;
-  color: var(--text-primary);
-  background-color: color-mix(in srgb, var(--accent-color, $accent-color) 16%, var(--bg-secondary));
-  font-size: $font-1;
-  font-weight: $weight-6;
-
-  button {
-    display: flex;
-    padding: 0 4px;
-    border: 0;
-    font: inherit;
-    font-size: $font-2;
-    line-height: 1;
-    border-radius: $radius-full;
-    color: var(--text-secondary);
-    background: transparent;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--text-primary);
-      background-color: var(--bg-tertiary);
-    }
-  }
-
-  svg {
-    width: 0.7rem;
-    height: 0.7rem;
-  }
 }
 
 .ticket-tag-add {
@@ -162,34 +178,6 @@
   outline: 0;
   font: inherit;
   font-size: $font-1;
-}
-
-.ticket-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-1;
-
-  button {
-    padding: 2px $spacing-2;
-    border: 1px solid var(--border-color);
-    border-radius: $radius-full;
-    color: var(--text-secondary);
-    background-color: var(--bg-primary);
-    font: inherit;
-    font-size: $font-1;
-    cursor: pointer;
-
-    &:hover {
-      border-color: var(--accent-color, $accent-color);
-      color: var(--text-primary);
-    }
-
-    &.is-active {
-      border-color: var(--accent-color, $accent-color);
-      color: var(--text-primary);
-      background-color: color-mix(in srgb, var(--accent-color, $accent-color) 16%, var(--bg-secondary));
-    }
-  }
 }
 
 .ticket-hint {
@@ -349,8 +337,20 @@
 
 // Ticket grisé affiché pendant le chargement (TicketSkeletons)
 .ticket--skeleton {
-  &::before {
-    background-color: var(--border-color);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+
+  &:hover {
+    transform: none;
+
+    &::after {
+      opacity: 0;
+    }
   }
 
   .ticket-main {
@@ -382,5 +382,389 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line {
     animation: none;
+  }
+}
+
+// ============================================
+// Grille des nouveaux articles (masonry)
+// ============================================
+// Colonnes côte à côte, remplies par TicketGrid (chaque carte dans la colonne la moins haute)
+.ticket-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-4;
+}
+
+.ticket-grid-column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: $spacing-4;
+  min-width: 0;
+}
+
+.ticket-card {
+  --tool-color: var(--accent-color, #{$accent-color});
+  --tool-color-2: var(--tool-color);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  // Liseré de la couleur de l'outil, comme les cartes de « Ajouter un outil » : le fond coloré
+  // dépasse de 4px autour du panneau intérieur, plus largement dans le coin arrondi en haut à droite
+  padding: $spacing-1;
+  border-radius: $radius-6;
+  background-color: var(--tool-color);
+  transition: transform $duration-base ease;
+
+  // Halo coloré du survol : on fait varier son opacité (pas de redessin de la box-shadow)
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--tool-color) 35%, transparent);
+    opacity: 0;
+    transition: opacity $duration-base ease;
+  }
+
+  &:hover,
+  &:focus-within {
+    transform: translateY(-4px);
+
+    &::after {
+      opacity: 1;
+    }
+  }
+
+  &[aria-busy='true'] {
+    opacity: 0.7;
+  }
+
+  .ticket-note {
+    align-items: flex-start;
+    max-width: 100%;
+    padding: $spacing-1 $spacing-2;
+    text-align: left;
+    background-color: color-mix(in srgb, var(--bg-primary) 80%, transparent);
+
+    svg {
+      margin-top: 2px;
+    }
+
+    // La note s'affiche en entier (jusqu'à 4 lignes) : elle fait varier la hauteur de la carte
+    span {
+      display: -webkit-box;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 4;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover,
+    &:focus-within {
+      transform: none;
+    }
+  }
+}
+
+// Panneau intérieur : forme asymétrique et taches de couleur douces des couleurs du logo.
+// Simples dégradés radiaux (pas de flou ni d'animation) ; leur position (--halo-at) varie d'une carte à l'autre.
+.ticket-card-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: $spacing-3;
+  min-width: 0;
+  padding: $spacing-4;
+  border-radius: $radius-5 3.5rem 1.5rem $radius-5;
+  background:
+    radial-gradient(circle at var(--halo-at, 85% 85%), color-mix(in srgb, var(--tool-color) 16%, transparent), transparent 55%) no-repeat,
+    radial-gradient(circle at var(--halo-at-2, 15% 100%), color-mix(in srgb, var(--tool-color-2) 12%, transparent), transparent 45%) no-repeat,
+    var(--bg-secondary);
+}
+
+.ticket-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $spacing-3;
+  min-width: 0;
+}
+
+// Logo de l'outil dans une pastille en relief, en haut à droite (comme sur les cartes outils)
+.ticket-card-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin: -$spacing-2 (-$spacing-2) 0 0;
+  border-radius: $radius-full;
+  background-color: var(--bg-primary);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 16%);
+
+  .tool-icon {
+    color: var(--tool-color);
+  }
+}
+
+.ticket-card-source {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+
+  strong,
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: var(--text-primary);
+    font-size: $font-3;
+    font-weight: $weight-7;
+  }
+
+  span {
+    color: var(--text-secondary);
+    font-size: $font-2;
+  }
+}
+
+// Titre en entier (jusqu'à 6 lignes) : c'est lui qui donne sa hauteur à la carte
+.ticket-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: $font-5;
+  font-weight: $weight-7;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+
+  &:hover {
+    color: var(--tool-color);
+  }
+}
+
+.ticket-card-actions {
+  padding-top: $spacing-3;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+
+  .ticket-actions {
+    justify-content: flex-end;
+  }
+}
+
+// Cartes grisées : grille ordinaire, hauteurs fixes données par TicketSkeletons
+.ticket-grid--skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: $spacing-4;
+  align-items: start;
+}
+
+.ticket-card--skeleton {
+  flex-direction: column;
+  justify-content: center;
+  gap: $spacing-3;
+  padding: $spacing-4;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+
+  &:hover {
+    transform: none;
+
+    &::after {
+      opacity: 0;
+    }
+  }
+}
+
+// ============================================
+// Corbeille en liste serrée
+// ============================================
+.trash-table {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: $radius-4;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background-color: var(--bg-secondary);
+  font-size: $font-2;
+  table-layout: fixed;
+
+  th {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    background-color: var(--bg-tertiary);
+    font-size: $font-1;
+    font-weight: $weight-6;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+
+    &:nth-child(1) { width: 11rem; }
+    &:nth-child(3) { width: 7rem; }
+    &:nth-child(4) { width: 7.5rem; }
+    &:nth-child(5) { width: 7.5rem; }
+  }
+
+  td {
+    padding: $spacing-1 $spacing-3;
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr {
+    transition: background-color $duration-fast ease;
+
+    &:hover {
+      background-color: var(--bg-primary);
+    }
+
+    &[aria-busy='true'] {
+      opacity: 0.6;
+    }
+  }
+}
+
+.trash-source span {
+  display: flex;
+  align-items: center;
+  gap: $spacing-1;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-weight: $weight-6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  svg {
+    flex: 0 0 auto;
+  }
+}
+
+.trash-article {
+  a,
+  .trash-note span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  a {
+    color: var(--text-primary);
+    font-weight: $weight-6;
+
+    &:hover {
+      color: var(--accent-color, $accent-color);
+    }
+  }
+
+  .ticket-error {
+    display: block;
+    color: $red-600;
+    font-size: $font-1;
+  }
+}
+
+.trash-note {
+  display: flex;
+  align-items: center;
+  gap: $spacing-1;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  font: inherit;
+  font-size: $font-1;
+  font-style: italic;
+  cursor: pointer;
+
+  svg {
+    flex: 0 0 auto;
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.trash-date {
+  color: var(--text-secondary);
+  font-size: $font-1;
+  white-space: nowrap;
+}
+
+.trash-actions .ticket-button {
+  margin-left: auto;
+}
+
+.trash-table--skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-3;
+  padding: $spacing-3;
+}
+
+// Petit écran : chaque article devient un bloc (source et dates sur une ligne, titre dessous)
+@media (max-width: 720px) {
+  .trash-table {
+    &,
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 0 $spacing-2;
+      padding: $spacing-2 $spacing-3;
+      border-bottom: 1px solid var(--border-color);
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    .trash-article {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .trash-actions {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      margin-top: $spacing-1;
+    }
   }
 }

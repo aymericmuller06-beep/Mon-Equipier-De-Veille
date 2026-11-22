@@ -1,12 +1,6 @@
 import { useState } from 'react'
 import ToolModal from './ToolModal'
 
-// Raccourcis de note : un clic ajoute la raison à la note
-const NOTE_PRESETS = {
-  validated: ['Info clé', 'À partager', 'À approfondir', 'Concurrent', 'Chiffre intéressant'],
-  trash: ['Hors sujet', 'Doublon', 'Trop ancien', 'Source peu fiable', 'Homonyme'],
-}
-
 const COPY = {
   validated: { title: 'Valider l’article', question: 'Pourquoi le garder ?', confirm: 'Valider' },
   trash: { title: 'Refuser l’article', question: 'Pourquoi l’écarter ?', confirm: 'Refuser' },
@@ -21,15 +15,6 @@ function DecisionModalContent({ article, decision, onClose, onConfirm }) {
   const [error, setError] = useState('')
 
   const copy = COPY[decision]
-  const presets = NOTE_PRESETS[decision === 'note' ? article.status : decision] || []
-
-  const togglePreset = (preset) => {
-    setNote((current) => {
-      const parts = current.split(' — ').map((part) => part.trim()).filter(Boolean)
-      const next = parts.includes(preset) ? parts.filter((part) => part !== preset) : [...parts, preset]
-      return next.join(' — ')
-    })
-  }
 
   const submit = async (event) => {
     event?.preventDefault()
@@ -48,7 +33,7 @@ function DecisionModalContent({ article, decision, onClose, onConfirm }) {
     <ToolModal title={copy.title} onClose={onClose}>
       <p className="decision-article">{article.title}</p>
 
-      {/* Ctrl + Entrée valide depuis n'importe quel élément (zone de texte ou raisons) */}
+      {/* Ctrl + Entrée valide depuis la zone de texte */}
       <form
         className="watch-modal-form"
         onSubmit={submit}
@@ -59,28 +44,13 @@ function DecisionModalContent({ article, decision, onClose, onConfirm }) {
         <label htmlFor="decision-note">
           {copy.question} {decision !== 'note' && <span className="tool-modal-optional">(facultatif)</span>}
         </label>
-        {presets.length > 0 && (
-          <div className="ticket-presets">
-            {presets.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={note.split(' — ').includes(preset) ? 'is-active' : ''}
-                aria-pressed={note.split(' — ').includes(preset)}
-                onClick={() => togglePreset(preset)}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-        )}
         <textarea
           autoFocus
           id="decision-note"
           rows={3}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Écrivez la raison ou choisissez-en une ci-dessus"
+          placeholder="Écrivez la raison de votre choix"
           maxLength={2000}
         />
 

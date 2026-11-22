@@ -69,19 +69,24 @@ ARTICLE_SELECT = """
     FROM articles JOIN sources ON sources.id = articles.source_id
 """
 
+def tag_json(row):
+    """Tag tel que renvoyé par l'API : id, name, color (palette du front), icon (tags de base) et is_base"""
+    return {"id": row["id"], "name": row["name"], "color": row["color"], "icon": row["icon"], "is_base": bool(row["is_base"])}
+
+
 def attach_tags(db, articles):
     """Ajoute à chaque article la liste de ses tags (une seule requête pour toute la liste)"""
     ids = [article["id"] for article in articles]
     tags_by_article = {article_id: [] for article_id in ids}
     if ids:
         rows = db.execute("""
-            SELECT at.article_id, t.id, t.name FROM article_tags at
+            SELECT at.article_id, t.id, t.name, t.color, t.icon, t.is_base FROM article_tags at
             JOIN tags t ON t.id = at.tag_id
             WHERE at.article_id IN (SELECT value FROM json_each(?))
-            ORDER BY t.name
+            ORDER BY t.is_base DESC, t.name
         """, (json.dumps(ids),)).fetchall()
         for row in rows:
-            tags_by_article[row["article_id"]].append({"id": row["id"], "name": row["name"]})
+            tags_by_article[row["article_id"]].append(tag_json(row))
     for article in articles:
         article["tags"] = tags_by_article[article["id"]]
         # Corbeille : date de suppression automatique (None pour les autres statuts)

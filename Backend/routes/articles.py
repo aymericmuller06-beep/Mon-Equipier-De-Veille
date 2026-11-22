@@ -10,7 +10,7 @@ from database import get_db
 from maintenance import delete_articles_permanently
 from routes import api
 from routes.common import (
-    ARTICLE_SELECT, MANUAL_SOURCE_NAME, MANUAL_TOOL_TYPE, attach_tags, get_full_article, id_exists, now_iso,
+    ARTICLE_SELECT, MANUAL_SOURCE_NAME, MANUAL_TOOL_TYPE, attach_tags, get_full_article, id_exists, now_iso, tag_json,
     validate_length, validate_status, validate_url,
 )
 from text import normalize
@@ -19,35 +19,82 @@ from web import fetch_page_title
 logger = logging.getLogger(__name__)
 
 
-@api.route("/articles", methods=["GET"])
-def get_articles():
-    db = get_db()
+MAX_PER_PAGE = 100
+
+# Texte cherché par q : titre, note, nom de la source et tags de l'article
+SEARCH_TEXT = """normalize(
+    articles.title || ' ' || COALESCE(articles.status_reason, '') || ' ' || sources.name || ' ' || COALESCE(
+        (SELECT group_concat(t.name, ' ') FROM article_tags at JOIN tags t ON t.id = at.tag_id WHERE at.article_id = articles.id),
+        ''
+    )
+)"""
+
+
+def scope_conditions(args):
+    """Périmètre d'une liste : veille, outil, source (sans les filtres de la barre d'outils)"""
     filters = {
-        "articles.source_id": request.args.get("source_id"),
-        "sources.theme_id": request.args.get("theme_id"),
-        "sources.tool_type": request.args.get("tool_type"),
-        "articles.status": request.args.get("status"),
+        "articles.source_id": args.get("source_id"),
+        "sources.theme_id": args.get("theme_id"),
+        "sources.tool_type": args.get("tool_type"),
     }
     conditions = [f"{column} = ?" for column, value in filters.items() if value]
     params = [value for value in filters.values() if value]
+    return conditions, params
 
-    # q : recherche dans le titre et la note (sans majuscules ni accents)
-    search = normalize((request.args.get("q") or "").strip())[:100]
+
+def list_conditions(args):
+    """Périmètre + statut, tag, date de publication (since, ISO) et recherche q (sans majuscules ni accents)"""
+    conditions, params = scope_conditions(args)
+    if args.get("status"):
+        conditions.append("articles.status = ?")
+        params.append(args.get("status"))
+    if args.get("tag_id"):
+        conditions.append("EXISTS (SELECT 1 FROM article_tags WHERE article_id = articles.id AND tag_id = ?)")
+        params.append(args.get("tag_id"))
+    if args.get("since"):
+        conditions.append("COALESCE(articles.published_at, articles.created_at) >= ?")
+        params.append(args.get("since"))
+
+    search = normalize((args.get("q") or "").strip())[:100]
     if search:
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        conditions.append(
-            "normalize(articles.title || ' ' || COALESCE(articles.status_reason, '')) LIKE ? ESCAPE '\\'"
-        )
+        conditions.append(f"{SEARCH_TEXT} LIKE ? ESCAPE '\\'")
         params.append(f"%{escaped}%")
+    return conditions, params
 
-    query = ARTICLE_SELECT
-    if conditions:
-        query += " WHERE " + " AND ".join(conditions)
-    # sort=decision : derniers articles triés (validés / refusés) en premier
+
+def where(conditions):
+    return " WHERE " + " AND ".join(conditions) if conditions else ""
+
+
+@api.route("/articles", methods=["GET"])
+def get_articles():
+    """Liste d'articles. Avec `page` (et `per_page`, 30 par défaut), renvoie une page :
+    { items, total, page, per_page } au lieu de la liste complète."""
+    db = get_db()
+    conditions, params = list_conditions(request.args)
+    clause = where(conditions)
+
+    query = ARTICLE_SELECT + clause
+    # sort=decision : derniers articles triés (validés / refusés) en premier ; order=oldest : plus anciens d'abord
     if request.args.get("sort") == "decision":
         query += " ORDER BY articles.status_changed_at DESC, articles.id DESC"
+    elif request.args.get("order") == "oldest":
+        query += " ORDER BY COALESCE(articles.published_at, articles.created_at) ASC, articles.id ASC"
     else:
         query += " ORDER BY COALESCE(articles.published_at, articles.created_at) DESC, articles.id DESC"
+
+    page = request.args.get("page", type=int)
+    if page is not None:
+        page = max(page, 1)
+        per_page = min(max(request.args.get("per_page", 30, type=int), 1), MAX_PER_PAGE)
+        total = db.execute(
+            "SELECT COUNT(*) FROM articles JOIN sources ON sources.id = articles.source_id" + clause, params
+        ).fetchone()[0]
+        rows = db.execute(query + " LIMIT ? OFFSET ?", [*params, per_page, (page - 1) * per_page]).fetchall()
+        items = attach_tags(db, [dict(row) for row in rows])
+        return jsonify({"items": items, "total": total, "page": page, "per_page": per_page})
+
     limit = request.args.get("limit", type=int)
     if limit:
         query += " LIMIT ?"
@@ -55,6 +102,38 @@ def get_articles():
 
     articles = [dict(row) for row in db.execute(query, params).fetchall()]
     return jsonify(attach_tags(db, articles))
+
+
+@api.route("/articles/facets", methods=["GET"])
+def get_article_facets():
+    """Pour la barre de filtres d'une liste (veille, outil) : nombre d'articles par statut,
+    sources et tags présents parmi ces articles"""
+    db = get_db()
+    conditions, params = scope_conditions(request.args)
+    clause = where(conditions)
+    base = "FROM articles JOIN sources ON sources.id = articles.source_id" + clause
+
+    counts = {"new": 0, "validated": 0, "trash": 0}
+    for row in db.execute(f"SELECT articles.status, COUNT(*) AS n {base} GROUP BY articles.status", params):
+        counts[row["status"]] = row["n"]
+    counts["all"] = sum(counts.values())
+
+    sources = db.execute(
+        f"SELECT DISTINCT sources.id, sources.name {base} ORDER BY sources.name COLLATE NOCASE", params
+    ).fetchall()
+    tags = db.execute(f"""
+        SELECT DISTINCT t.id, t.name, t.color, t.icon, t.is_base FROM tags t
+        JOIN article_tags at ON at.tag_id = t.id
+        WHERE at.article_id IN (SELECT articles.id {base})
+        ORDER BY t.name COLLATE NOCASE
+    """, params).fetchall()
+
+    return jsonify({
+        "counts": counts,
+        "sources": [dict(row) for row in sources],
+        "tags": [tag_json(row) for row in tags],
+    })
+
 
 @api.route("/articles/<int:article_id>", methods=["PATCH"])
 def patch_article(article_id):

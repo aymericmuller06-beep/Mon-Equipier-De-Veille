@@ -157,10 +157,50 @@ def migration_3_source_sync_status(db):
 
 # Ajouter une migration = ajouter une fonction à la fin de cette liste, sans jamais modifier ni réordonner les précédentes.
 # Le numéro de version de la base (PRAGMA user_version) indique les migrations déjà appliquées.
+# Couleurs proposées pour les tags (noms de la palette du front)
+TAG_COLORS = ["orange", "indigo", "violet", "green", "salmon", "teal", "lime", "cyan", "blue", "rose", "slate"]
+
+# Tags de base, proposés à tous : (nom, couleur, icône). Ils ne peuvent être ni renommés ni supprimés.
+BASE_TAGS = [
+    ("Intéressant", "orange", "star"),
+    ("À vérifier", "indigo", "search"),
+    ("Non lu", "teal", "circle"),
+    ("Lu", "green", "check"),
+    ("Important", "salmon", "alert"),
+    ("À partager", "blue", "share"),
+    ("Plus tard", "violet", "clock"),
+]
+
+
+def migration_4_tag_styles(db):
+    """Couleur et icône des tags, tags de base (is_base = 1). Un tag perso qui porte déjà le nom d'un tag de base
+    (sans tenir compte des majuscules) devient ce tag de base : ses articles le gardent."""
+    columns = [row["name"] for row in db.execute("PRAGMA table_info(tags)").fetchall()]
+    if "color" not in columns:
+        db.execute("ALTER TABLE tags ADD COLUMN color TEXT")
+    if "icon" not in columns:
+        db.execute("ALTER TABLE tags ADD COLUMN icon TEXT")
+    if "is_base" not in columns:
+        db.execute("ALTER TABLE tags ADD COLUMN is_base INTEGER NOT NULL DEFAULT 0")
+
+    for name, color, icon in BASE_TAGS:
+        existing = db.execute("SELECT id FROM tags WHERE lower(name) = lower(?)", (name,)).fetchone()
+        if existing:
+            db.execute("UPDATE tags SET name = ?, color = ?, icon = ?, is_base = 1 WHERE id = ?", (name, color, icon, existing["id"]))
+        else:
+            db.execute("INSERT INTO tags (name, color, icon, is_base) VALUES (?, ?, ?, 1)", (name, color, icon))
+
+    # Tags perso existants : une couleur de la palette, différente d'un tag à l'autre
+    personal = db.execute("SELECT id FROM tags WHERE is_base = 0 AND color IS NULL ORDER BY id").fetchall()
+    for index, row in enumerate(personal):
+        db.execute("UPDATE tags SET color = ? WHERE id = ?", (TAG_COLORS[index % len(TAG_COLORS)], row["id"]))
+
+
 MIGRATIONS = [
     migration_1_initial_schema,
     migration_2_trash_dates,
     migration_3_source_sync_status,
+    migration_4_tag_styles,
 ]
 
 
