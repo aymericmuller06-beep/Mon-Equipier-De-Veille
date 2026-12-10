@@ -1,4 +1,7 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+// Par défaut, l'API est appelée sur la même adresse que l'interface, sous /api :
+// nginx (Docker) ou le serveur de dev Vite la relaient vers le backend.
+// VITE_API_URL permet de viser un backend ailleurs (ex. http://localhost:8000).
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
 export async function apiFetch(path, options = {}) {
   let response

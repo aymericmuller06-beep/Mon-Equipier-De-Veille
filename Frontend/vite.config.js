@@ -19,5 +19,12 @@ export default defineConfig({
     watch: {
       usePolling: true,
     },
+    // En dev, /api/... est relayé vers le backend local (même rôle que nginx en Docker)
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+    },
   },
 })

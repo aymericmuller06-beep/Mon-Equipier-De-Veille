@@ -7,8 +7,9 @@ RUN npm ci
 
 COPY . .
 
-# Vite intègre l'URL de l'API dans le code au moment du build
-ARG VITE_API_URL=http://localhost:8000
+# Vite intègre l'URL de l'API dans le code au moment du build.
+# Vide par défaut : l'interface appelle /api, relayé au backend par nginx (voir nginx.conf)
+ARG VITE_API_URL=
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 

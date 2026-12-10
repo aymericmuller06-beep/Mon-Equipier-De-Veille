@@ -12,7 +12,9 @@ docker compose up --build -d
 ```
 
 - Interface : <http://localhost:3000>
-- API : <http://localhost:8000>
+- API : <http://localhost:3000/api> (relayée par le nginx du frontend), ou <http://localhost:8000> depuis la machine elle-même
+
+Aucune configuration n'est nécessaire en local. Pour changer un réglage, copiez `.env.example` en `.env` et adaptez-le.
 
 Arrêter : `docker compose down`. Les données sont conservées dans `data/veille.db` (avec ses fichiers `veille.db-wal` et `veille.db-shm`), et les sauvegardes dans `data/backups/`.
 
@@ -68,7 +70,27 @@ La CI GitHub (`.github/workflows/ci.yml`) lance tout cela à chaque push sur `ma
 | `BACKUP_DIR` | `data/backups` | Dossier des sauvegardes (à côté de la base par défaut) |
 | `FLASK_DEBUG` | désactivé | `1` pour le mode debug (uniquement en local) |
 
-Côté frontend, l'adresse de l'API se règle avec `VITE_API_URL` (voir `Frontend/.env.example`).
+En Docker, ces variables se règlent dans le fichier `.env` à la racine (voir `.env.example`).
+
+Côté frontend, l'interface appelle l'API sur sa propre adresse, sous `/api`. En Docker, le nginx du frontend relaie ces appels vers le backend ; avec `npm run dev`, c'est Vite qui le fait (vers `http://localhost:8000`). `VITE_API_URL` ne sert qu'à viser un backend à une autre adresse (voir `Frontend/.env.example`).
+
+## Mise en production
+
+Sur le serveur, il suffit de Docker et de son plugin Compose.
+
+1. Faites pointer un nom de domaine vers le serveur et ouvrez les ports 80 et 443.
+2. Copiez `.env.example` en `.env` et renseignez `DOMAIN`.
+3. Lancez l'application avec Caddy, qui fournit le HTTPS (certificat Let's Encrypt obtenu et renouvelé automatiquement) :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+```
+
+Seul Caddy est alors joignable depuis l'extérieur : le port 3000 n'est plus publié, et l'API (port 8000) n'écoute que sur la machine elle-même.
+
+**L'application n'a pas de comptes utilisateurs.** Toute personne qui atteint l'adresse peut tout faire, y compris vider la base. Gardez-la sur un réseau interne ou derrière un VPN, ou activez le mot de passe partagé (`basic_auth`) prévu dans `deploy/Caddyfile`.
+
+Les conteneurs ont un healthcheck (`docker compose ps` affiche `healthy`), et leurs logs sont limités à 3 fichiers de 10 Mo chacun.
 
 ## Maintenance automatique
 

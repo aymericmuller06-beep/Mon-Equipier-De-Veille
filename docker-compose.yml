@@ -1,28 +1,51 @@
+# Les valeurs ${VAR:-défaut} sont lues dans le fichier .env à la racine (voir .env.example).
+# Sans .env, les valeurs par défaut s'appliquent : rien à configurer en local.
+
+# Logs Docker : 3 fichiers de 10 Mo max par conteneur, pour ne pas remplir le disque
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   backend:
     build: ./Backend
     container_name: equipier_veille_backend
     ports:
-      - "8000:8000"
+      # Accessible uniquement depuis la machine elle-même : les navigateurs passent par le frontend (/api)
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./data:/app/data
     environment:
-      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
-      - SYNC_INTERVAL_MINUTES=60
-      - REDDIT_MIN_INTERVAL_SECONDS=60
-      - TRASH_RETENTION_DAYS=30
-      - BACKUP_INTERVAL_HOURS=24
-      - BACKUP_KEEP=7
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      - SYNC_INTERVAL_MINUTES=${SYNC_INTERVAL_MINUTES:-60}
+      - REDDIT_MIN_INTERVAL_SECONDS=${REDDIT_MIN_INTERVAL_SECONDS:-60}
+      - TRASH_RETENTION_DAYS=${TRASH_RETENTION_DAYS:-30}
+      - BACKUP_INTERVAL_HOURS=${BACKUP_INTERVAL_HOURS:-24}
+      - BACKUP_KEEP=${BACKUP_KEEP:-7}
+    healthcheck:
+      # python:slim n'a pas curl : on interroge la route "/" de l'API avec Python
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging: *logging
     restart: unless-stopped
 
   frontend:
-    build:
-      context: ./Frontend
-      args:
-        - VITE_API_URL=http://localhost:8000
+    build: ./Frontend
     container_name: equipier_veille_frontend
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT:-3000}:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
     restart: unless-stopped
