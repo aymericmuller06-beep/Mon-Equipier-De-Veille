@@ -76,21 +76,41 @@ Côté frontend, l'interface appelle l'API sur sa propre adresse, sous `/api`. E
 
 ## Mise en production
 
-Sur le serveur, il suffit de Docker et de son plugin Compose.
+Sur le serveur, il faut Docker et son plugin Compose, et un nginx installé sur la machine. Ce nginx reçoit les visiteurs en HTTPS et les relaie vers l'application :
 
-1. Faites pointer un nom de domaine vers le serveur et ouvrez les ports 80 et 443.
-2. Copiez `.env.example` en `.env` et renseignez `DOMAIN`.
-3. Lancez l'application avec Caddy, qui fournit le HTTPS (certificat Let's Encrypt obtenu et renouvelé automatiquement) :
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+```
+Navigateur --HTTPS--> nginx de la VM --> conteneur frontend (127.0.0.1:3000) --/api--> conteneur backend
 ```
 
-Seul Caddy est alors joignable depuis l'extérieur : le port 3000 n'est plus publié, et l'API (port 8000) n'écoute que sur la machine elle-même.
+1. Faites pointer un nom de domaine vers l'IP publique du serveur. Ouvrez les ports 80 et 443 : Let's Encrypt a besoin du port 80 pour délivrer le certificat.
+2. Lancez l'application (copiez d'abord `.env.example` en `.env` si vous voulez changer un réglage) :
 
-**L'application n'a pas de comptes utilisateurs.** Toute personne qui atteint l'adresse peut tout faire, y compris vider la base. Gardez-la sur un réseau interne ou derrière un VPN, ou activez le mot de passe partagé (`basic_auth`) prévu dans `deploy/Caddyfile`.
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Installez nginx et certbot, puis activez la config fournie (remplacez d'abord `veille.example.com` par votre domaine dans le fichier) :
+
+   ```bash
+   sudo apt install nginx certbot python3-certbot-nginx
+   sudo cp deploy/nginx-veille.conf /etc/nginx/sites-available/veille
+   sudo ln -s /etc/nginx/sites-available/veille /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+4. Activez le HTTPS. Certbot obtient le certificat, ajoute le port 443 et la redirection http → https dans la config, puis renouvelle le certificat automatiquement :
+
+   ```bash
+   sudo certbot --nginx -d veille.example.com
+   ```
+
+Les conteneurs n'écoutent que sur `127.0.0.1` : depuis l'extérieur, on passe forcément par le nginx de la VM.
+
+**L'application n'a pas de comptes utilisateurs.** Toute personne qui atteint l'adresse peut tout faire, y compris vider la base. Avant la mise en ligne, activez le mot de passe partagé (`auth_basic`) prévu dans `deploy/nginx-veille.conf`.
 
 Les conteneurs ont un healthcheck (`docker compose ps` affiche `healthy`), et leurs logs sont limités à 3 fichiers de 10 Mo chacun.
+
+Mettre à jour l'application : `git pull && docker compose up -d --build`.
 
 ## Maintenance automatique
 
