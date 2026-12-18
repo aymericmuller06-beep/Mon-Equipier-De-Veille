@@ -1,3 +1,6 @@
+@use 'sass:list';
+@use 'sass:map';
+
 // Dashboard d'une veille : tient sur un écran d'ordinateur.
 // Identité commune avec les cartes de « Ajouter un outil » : vert en couleur principale, accents repris des logos
 // des outils (bleu, jaune, orange, rouge), bordures colorées au coin asymétrique, halos de couleur floutés.
@@ -487,8 +490,8 @@ $dash-fun-radius: $radius-5 2.5rem $radius-5 $radius-5;
 // Tags multicolores : la palette des outils tourne d'un tag à l'autre
 $dash-tag-tones: 'green', 'blue', 'yellow', 'orange', 'red';
 @each $name in $dash-tag-tones {
-  .dash-tags li:nth-child(#{length($dash-tag-tones)}n + #{index($dash-tag-tones, $name)}) {
-    --tone: #{map-get($dash-tones, $name)};
+  .dash-tags li:nth-child(#{list.length($dash-tag-tones)}n + #{list.index($dash-tag-tones, $name)}) {
+    --tone: #{map.get($dash-tones, $name)};
   }
 }
 

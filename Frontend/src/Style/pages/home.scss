@@ -1,3 +1,5 @@
+@use 'sass:math';
+
 .home {
   display: flex;
   flex-direction: column;
@@ -158,7 +160,7 @@ $tool-card-panel-width: 62%;     // largeur du panneau de verre (sur la zone int
   background-color: var(--bg-secondary);
   clip-path: inset(
     $tool-card-gutter
-    calc(#{100% - $tool-card-panel-width} + #{$tool-card-gutter * (2 * $tool-card-panel-width / 100% - 1)})
+    calc(#{100% - $tool-card-panel-width} + #{$tool-card-gutter * (math.div(2 * $tool-card-panel-width, 100%) - 1)})
     $tool-card-gutter
     $tool-card-gutter
     round $radius-5
